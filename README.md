@@ -1,20 +1,24 @@
-#HumanSight
+# HumanSight
 
+HumanSight is a local-first visual review tool for detecting whether a camera scene contains people. Detection runs in the browser; live camera frames are not uploaded by the app.
 
-HumanSight helps identify images that contain people, making it easier to review and organize image datasets for AI training.
+## Live scanner
 
-Overview
-HumanSight scans images for the presence of people and supports dataset curation workflows. Use it to find relevant images for review before including them in a training dataset.
+Start the camera to run the COCO-SSD person detector. Adjust the detection threshold to trade sensitivity for fewer low-confidence detections. The optional **LiDAR view** adds a stylized grid, scanlines, and sweeping glow over the preview and detections. It is a visual effect only: it does not measure depth and does not require or emulate LiDAR hardware.
 
-Features
-Scan images for people
-Help organize images for dataset review
-Support image curation for AI training workflows
-Responsible use
-Only scan images you have the right to use. Before using images to train AI systems, confirm that their collection and use comply with applicable laws, licensing terms, and consent requirements.
+The detector identifies the **person** class, not faces or identities. HumanSight does not perform face recognition, biometric matching, or determine who a person is. Use the tool only with appropriate permission and follow applicable privacy and data-protection requirements.
 
-Contributing
-Contributions are welcome. Add your contribution guidelines or link to an existing guide here.
+Camera access requires browser permission and HTTPS (or localhost). The TensorFlow.js and COCO-SSD libraries are loaded from jsDelivr, so an internet connection is required to fetch them unless they are already cached.
 
-License
+## Run locally
+
+```sh
+npm install
+npm start
+```
+
+Then open `http://localhost:3000`. To package the desktop app, run `npm run make` on a supported platform.
+
+## License
+
 GNU General Public License v3.0

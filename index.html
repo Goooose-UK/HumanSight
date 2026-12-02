@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
   <title>HumanSight — Multi-camera person detection</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./polish.css">
 </head>
 <body data-theme="dark">
   <main class="app-shell">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="HumanSight home"><span class="brand-mark">H</span><span>HumanSight</span></a>
+      <a class="brand" href="./" aria-label="HumanSight home"><span class="brand-mark">H</span><span>HumanSight</span></a>
       <div class="topbar-actions">
         <span class="privacy-label"><span class="privacy-dot" aria-hidden="true"></span>Private, on-device processing</span>
         <label class="theme-control" for="themeSelect">Appearance
@@ -20,44 +21,49 @@
     </header>
 
     <section class="page-heading" aria-labelledby="pageTitle">
-      <div><p class="eyebrow">CAMERA TOOLS <span>/</span> MULTI-CAMERA</p><h1 id="pageTitle">Live person detection</h1><p class="subheading">Build a four-view workspace from your connected cameras. Reuse a camera across views and apply different display filters.</p></div>
-      <div class="model-status"><span class="model-dot"></span><span id="modelStatus">Loading AI model…</span></div>
+      <div>
+        <p class="eyebrow">CAMERA TOOLS <span>/</span> MULTI-CAMERA</p>
+        <h1 id="pageTitle">Live person detection</h1>
+        <p class="subheading">A four-view camera workspace. Choose the same webcam more than once to create filtered views, or use separate cameras.</p>
+      </div>
+      <div class="model-status"><span class="model-dot" aria-hidden="true"></span><span id="modelStatus">Loading AI model…</span></div>
     </section>
 
     <section class="scanner-card" aria-label="Multi-camera person detection workspace">
       <div class="toolbar">
-        <div class="button-group">
+        <div class="button-group" aria-label="Camera actions">
           <button id="startButton" class="button primary" type="button">Connect selected views</button>
           <button id="stopButton" class="button secondary" type="button" disabled>Disconnect all</button>
+          <button id="refreshButton" class="button secondary" type="button">Refresh cameras</button>
         </div>
         <div class="settings-group">
-          <label class="effect-control" for="lidarToggle"><input id="lidarToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>LiDAR-style overlay</strong><small>Decorative scan grid</small></span></label>
-          <label class="effect-control" for="nightVisionToggle"><input id="nightVisionToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>Night vision</strong><small>Apply to all views</small></span></label>
+          <label class="effect-control lidar-control" for="lidarToggle"><input id="lidarToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>LiDAR-style scanner</strong><small>Toggle grid + scan sweep</small></span></label>
+          <label class="effect-control" for="nightVisionToggle"><input id="nightVisionToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>Night vision</strong><small>Green preview filter</small></span></label>
           <label class="threshold-control" for="confidenceRange"><span class="range-heading"><span>Detection threshold</span><output id="confidenceValue" for="confidenceRange">45%</output></span><input id="confidenceRange" type="range" min="20" max="90" value="45" step="5"><span class="range-ends"><span>More detections</span><span>Higher confidence</span></span></label>
         </div>
       </div>
 
-      <div class="setup-note"><span class="setup-icon" aria-hidden="true">i</span><span>Choose a camera and a display filter for each view. You can reuse the same webcam in multiple views; filters affect only the preview, not detection.</span><span id="viewSummary" class="view-summary">0 / 4 views selected</span></div>
+      <div class="setup-note"><span class="setup-icon" aria-hidden="true">i</span><span>Camera permission is needed to show device names. Duplicate a source across views for alternate filters; image filters do not alter detection input.</span><span id="viewSummary" class="view-summary">Finding cameras…</span></div>
       <div class="status-row" role="status" aria-live="polite"><span class="status-light" aria-hidden="true"></span><span id="status">Loading detection model…</span><span class="count"><strong id="peopleCount">0</strong><span>people detected</span></span></div>
 
       <div class="camera-grid" id="cameraGrid">
-        <article class="camera-card" data-slot="0"><div class="camera-heading"><span class="view-number">01</span><label class="camera-device-label" for="cameraSelect1"><span>Camera source</span><select id="cameraSelect1" class="camera-select" disabled><option value="">Discovering cameras…</option></select></label><label class="filter-control" for="filterSelect1"><span>View filter</span><select id="filterSelect1" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState1">Standby</span></div><div class="camera-stage" id="stage1"><video id="video1" autoplay muted playsinline></video><canvas id="overlay1" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder1"><span aria-hidden="true">◉</span><strong>View 01</strong><small>Select a source above, or leave this view empty.</small></div><span class="camera-tag">CAM 01</span></div></article>
-        <article class="camera-card" data-slot="1"><div class="camera-heading"><span class="view-number">02</span><label class="camera-device-label" for="cameraSelect2"><span>Camera source</span><select id="cameraSelect2" class="camera-select" disabled><option value="">Discovering cameras…</option></select></label><label class="filter-control" for="filterSelect2"><span>View filter</span><select id="filterSelect2" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState2">Standby</span></div><div class="camera-stage" id="stage2"><video id="video2" autoplay muted playsinline></video><canvas id="overlay2" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder2"><span aria-hidden="true">◉</span><strong>View 02</strong><small>Select a source above, or leave this view empty.</small></div><span class="camera-tag">CAM 02</span></div></article>
-        <article class="camera-card" data-slot="2"><div class="camera-heading"><span class="view-number">03</span><label class="camera-device-label" for="cameraSelect3"><span>Camera source</span><select id="cameraSelect3" class="camera-select" disabled><option value="">Discovering cameras…</option></select></label><label class="filter-control" for="filterSelect3"><span>View filter</span><select id="filterSelect3" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState3">Standby</span></div><div class="camera-stage" id="stage3"><video id="video3" autoplay muted playsinline></video><canvas id="overlay3" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder3"><span aria-hidden="true">◉</span><strong>View 03</strong><small>Select a source above, or leave this view empty.</small></div><span class="camera-tag">CAM 03</span></div></article>
-        <article class="camera-card" data-slot="3"><div class="camera-heading"><span class="view-number">04</span><label class="camera-device-label" for="cameraSelect4"><span>Camera source</span><select id="cameraSelect4" class="camera-select" disabled><option value="">Discovering cameras…</option></select></label><label class="filter-control" for="filterSelect4"><span>View filter</span><select id="filterSelect4" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState4">Standby</span></div><div class="camera-stage" id="stage4"><video id="video4" autoplay muted playsinline></video><canvas id="overlay4" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder4"><span aria-hidden="true">◉</span><strong>View 04</strong><small>Select a source above, or leave this view empty.</small></div><span class="camera-tag">CAM 04</span></div></article>
+        <article class="camera-card" data-slot="0"><div class="camera-heading"><span class="view-number">01</span><label class="camera-device-label" for="cameraSelect1"><span>Camera source</span><select id="cameraSelect1" class="camera-select"><option value="">Searching for cameras…</option></select></label><label class="filter-control" for="filterSelect1"><span>View filter</span><select id="filterSelect1" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState1">Standby</span></div><div class="camera-stage" id="stage1"><video id="video1" autoplay muted playsinline></video><canvas id="overlay1" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder1"><span aria-hidden="true">◉</span><strong>View 01</strong><small>Choose a source above.</small></div><span class="camera-tag">VIEW 01</span></div></article>
+        <article class="camera-card" data-slot="1"><div class="camera-heading"><span class="view-number">02</span><label class="camera-device-label" for="cameraSelect2"><span>Camera source</span><select id="cameraSelect2" class="camera-select"><option value="">Searching for cameras…</option></select></label><label class="filter-control" for="filterSelect2"><span>View filter</span><select id="filterSelect2" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState2">Standby</span></div><div class="camera-stage" id="stage2"><video id="video2" autoplay muted playsinline></video><canvas id="overlay2" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder2"><span aria-hidden="true">◉</span><strong>View 02</strong><small>Choose a source above.</small></div><span class="camera-tag">VIEW 02</span></div></article>
+        <article class="camera-card" data-slot="2"><div class="camera-heading"><span class="view-number">03</span><label class="camera-device-label" for="cameraSelect3"><span>Camera source</span><select id="cameraSelect3" class="camera-select"><option value="">Searching for cameras…</option></select></label><label class="filter-control" for="filterSelect3"><span>View filter</span><select id="filterSelect3" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState3">Standby</span></div><div class="camera-stage" id="stage3"><video id="video3" autoplay muted playsinline></video><canvas id="overlay3" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder3"><span aria-hidden="true">◉</span><strong>View 03</strong><small>Choose a source above.</small></div><span class="camera-tag">VIEW 03</span></div></article>
+        <article class="camera-card" data-slot="3"><div class="camera-heading"><span class="view-number">04</span><label class="camera-device-label" for="cameraSelect4"><span>Camera source</span><select id="cameraSelect4" class="camera-select"><option value="">Searching for cameras…</option></select></label><label class="filter-control" for="filterSelect4"><span>View filter</span><select id="filterSelect4" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState4">Standby</span></div><div class="camera-stage" id="stage4"><video id="video4" autoplay muted playsinline></video><canvas id="overlay4" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder4"><span aria-hidden="true">◉</span><strong>View 04</strong><small>Choose a source above.</small></div><span class="camera-tag">VIEW 04</span></div></article>
       </div>
 
       <div class="information-row">
-        <p><strong>Privacy</strong> Camera feeds stay in this browser session; they are not uploaded by this page. You must grant camera permission.</p>
-        <p><strong>Display modes</strong> Night vision and per-view looks are visual filters, not infrared imaging. The LiDAR-style grid is decorative and does not measure depth.</p>
-        <p><strong>Detection scope</strong> The model detects the general “person” object class. It does not recognize faces or identify people.</p>
-        <p><strong>Camera support</strong> Four views can share one or more camera feeds. Device/browser limits may restrict how many independent cameras can run at once.</p>
+        <p><strong>Privacy</strong> Camera feeds are processed in this browser session; they are not uploaded. You must grant camera permission.</p>
+        <p><strong>Display modes</strong> Night vision is a green visual effect, not infrared. LiDAR-style overlay is a decorative grid and scan line; it does not measure depth.</p>
+        <p><strong>Detection</strong> Detects the general person object class, not faces or identities. One shared model processes feeds sequentially to reduce device load.</p>
+        <p><strong>Support</strong> You can reuse one webcam in several views. Independent cameras available at once depend on browser, hardware, and permissions.</p>
       </div>
     </section>
     <footer><span>HumanSight</span><span class="footer-divider">·</span>Local person detection</footer>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
-  <script src="/client.js"></script>
+  <script src="./client.js"></script>
 </body>
 </html>

@@ -3,22 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
-  <title>HumanSight — Private person detection</title>
-  <link rel="stylesheet" href="/styles.css">
+  <meta name="theme-color" content="#101827">
+  <title>HumanSight — Person detection</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body data-theme="dark">
   <main class="app-shell">
     <header class="topbar">
-      <a class="brand" href="/" aria-label="HumanSight home">
+      <a class="brand" href="./" aria-label="HumanSight home">
         <span class="brand-mark" aria-hidden="true">H</span>
-        <span><strong>HumanSight</strong><small>LOCAL VISION STUDIO</small></span>
+        <span class="brand-name">HumanSight</span>
       </a>
-      <div class="topbar-tools">
-        <span class="privacy-chip"><span class="privacy-dot"></span> ON-DEVICE · PRIVATE</span>
-        <label class="theme-control" for="themeSelect">Theme
+      <div class="topbar-actions">
+        <span class="privacy-label"><span class="privacy-dot" aria-hidden="true"></span>Private, on-device processing</span>
+        <label class="theme-control" for="themeSelect">
+          <span>Appearance</span>
           <select id="themeSelect" aria-label="Colour theme">
-            <option value="dark">Midnight</option>
+            <option value="dark">Dark</option>
             <option value="light">Light</option>
             <option value="pastel">Lavender</option>
           </select>
@@ -26,74 +27,72 @@
       </div>
     </header>
 
-    <section class="intro" aria-labelledby="pageTitle">
+    <section class="page-heading" aria-labelledby="pageTitle">
       <div>
-        <p class="eyebrow">VISUAL DATASET TOOLKIT</p>
-        <h1 id="pageTitle">See your scene<br><span>with clarity.</span></h1>
-        <p class="intro-copy">Detect people in a live camera preview, with a privacy-first scanner view that stays right in your browser.</p>
+        <p class="eyebrow">CAMERA TOOLS <span>/</span> PERSON DETECTION</p>
+        <h1 id="pageTitle">Live person detection</h1>
+        <p class="subheading">Review a camera scene with an in-browser object detection model.</p>
       </div>
-      <div class="intro-note"><span class="note-icon" aria-hidden="true">⌁</span><span><strong>Nothing leaves this device</strong><small>Live video is processed locally and never uploaded.</small></span></div>
+      <div class="model-status" aria-live="polite">
+        <span class="model-dot" aria-hidden="true"></span>
+        <span id="modelStatus">Loading AI model…</span>
+      </div>
     </section>
 
-    <section class="workspace" aria-label="Live person detection">
-      <div class="workspace-head">
-        <div class="section-heading">
-          <span class="section-icon" aria-hidden="true">◉</span>
-          <div><h2>Live scanner</h2><p>Person detection · camera preview</p></div>
-        </div>
-        <div class="model-badge"><span class="model-dot"></span><span id="modelStatus">Loading AI model…</span></div>
-      </div>
-
+    <section class="scanner-card" aria-label="Person detection workspace">
       <div class="toolbar">
-        <div class="button-group">
-          <button id="startButton" class="button button-primary" type="button"><span aria-hidden="true">▶</span> Start camera</button>
-          <button id="stopButton" class="button button-secondary" type="button" disabled>Stop</button>
-          <button id="fullscreenButton" class="button button-quiet" type="button"><span aria-hidden="true">⛶</span> Full screen</button>
+        <div class="button-group" aria-label="Camera controls">
+          <button id="startButton" class="button primary" type="button"><span aria-hidden="true">▶</span> Start camera</button>
+          <button id="stopButton" class="button secondary" type="button" disabled>Stop camera</button>
+          <button id="fullscreenButton" class="button secondary fullscreen-button" type="button"><span aria-hidden="true">⛶</span> Full screen</button>
         </div>
-        <div class="scanner-controls">
-          <label class="switch-control" for="lidarToggle">
+        <div class="settings-group">
+          <label class="lidar-control" for="lidarToggle">
             <input id="lidarToggle" type="checkbox">
             <span class="switch" aria-hidden="true"></span>
-            <span><strong>LiDAR view</strong><small>Stylized scanner overlay</small></span>
+            <span class="switch-copy"><strong>Scanner overlay</strong><small>Visual effect only</small></span>
           </label>
-          <label class="confidence-control" for="confidenceRange">
-            <span>Detection threshold <output id="confidenceValue" for="confidenceRange">45%</output></span>
+          <label class="threshold-control" for="confidenceRange">
+            <span class="range-heading"><span>Confidence threshold</span><output id="confidenceValue" for="confidenceRange">45%</output></span>
             <input id="confidenceRange" type="range" min="20" max="90" value="45" step="5">
+            <span class="range-ends"><span>More detections</span><span>Higher certainty</span></span>
           </label>
         </div>
       </div>
 
-      <div id="statusBar" class="status-bar" role="status" aria-live="polite">
-        <span class="status-indicator" aria-hidden="true"></span>
+      <div class="status-row" role="status" aria-live="polite">
+        <span class="status-light" aria-hidden="true"></span>
         <span id="status">Loading detection model…</span>
-        <span class="status-count"><strong id="peopleCount">0</strong> detected</span>
+        <span class="count"><strong id="peopleCount">0</strong><span>people detected</span></span>
       </div>
 
       <div id="stage" class="stage">
         <video id="video" autoplay muted playsinline aria-label="Live camera preview"></video>
         <canvas id="overlay" aria-hidden="true"></canvas>
         <div id="placeholder" class="placeholder">
-          <span class="camera-icon" aria-hidden="true">◎</span>
-          <strong>Your camera preview appears here</strong>
-          <span>Start the camera to scan for people</span>
+          <span class="placeholder-icon" aria-hidden="true">◉</span>
+          <strong>Camera preview is off</strong>
+          <span>Start the camera when you’re ready to scan.</span>
         </div>
-        <div class="stage-corner corner-tl" aria-hidden="true"></div>
-        <div class="stage-corner corner-tr" aria-hidden="true"></div>
-        <div class="stage-corner corner-bl" aria-hidden="true"></div>
-        <div class="stage-corner corner-br" aria-hidden="true"></div>
-        <span class="stage-label">LIVE FEED <span>·</span> LOCAL PROCESSING</span>
+        <span class="stage-tag"><span class="stage-tag-dot" aria-hidden="true"></span>CAMERA PREVIEW</span>
       </div>
 
-      <div class="workspace-foot">
-        <p><span class="foot-icon" aria-hidden="true">ⓘ</span> This detects people, not identities. It does not perform face recognition or identify who someone is.</p>
-        <p id="privacyHint">Camera access requires permission and a secure context (HTTPS or localhost).</p>
+      <div class="information-row">
+        <div class="info-block">
+          <span class="info-icon" aria-hidden="true">i</span>
+          <p><strong>Privacy</strong><span>Live video is processed in this browser and is not uploaded by this page. Camera access requires permission and HTTPS or localhost.</span></p>
+        </div>
+        <div class="info-block">
+          <span class="info-icon" aria-hidden="true">↗</span>
+          <p><strong>Detection scope</strong><span>This detects the general “person” object class only. It does not recognize faces or identify individuals. Scanner overlay is decorative; it does not measure depth or use LiDAR hardware.</span></p>
+        </div>
       </div>
     </section>
-    <footer>HumanSight <span>·</span> Private-by-design visual review</footer>
+    <footer><span>HumanSight</span><span class="footer-divider">·</span>Local person detection</footer>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
-  <script src="/client.js"></script>
+  <script src="client.js"></script>
 </body>
 </html>

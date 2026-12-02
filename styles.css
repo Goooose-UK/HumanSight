@@ -74,7 +74,7 @@ h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); line-height: 1.13; letter-spa
 .camera-state.connected { color: var(--mint); }
 .camera-stage { position: relative; min-height: 160px; aspect-ratio: 16 / 9; overflow: hidden; background: #0c1421; isolation: isolate; }
 .camera-stage video, .camera-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.camera-stage video { transform: scaleX(-1); }
+/* Keep video unmirrored: model-space x/y then align directly to the preview crop. */
 .camera-stage canvas { z-index: 2; pointer-events: none; }
 .camera-stage.night-vision video { filter: grayscale(1) sepia(.7) hue-rotate(75deg) saturate(2.2) brightness(1.16) contrast(1.12); }
 .camera-stage.night-vision::after { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: rgba(36, 255, 92, .13); mix-blend-mode: screen; content: ""; }
@@ -93,23 +93,6 @@ footer { padding: 17px 0 0; color: var(--muted); font-size: 9px; text-align: cen
 footer > span:first-child { color: var(--text); font-weight: 700; }
 .footer-divider { padding: 0 5px; }
 @media (max-width: 900px) { .toolbar { align-items: flex-start; flex-direction: column; } .settings-group { width: 100%; justify-content: space-between; } }
-@media (max-width: 620px) {
-  .app-shell { width: calc(100% - 24px); }
-  .topbar { min-height: 62px; }
-  .topbar-actions { gap: 8px; }
-  .privacy-label { font-size: 8px; }
-  .page-heading { align-items: flex-start; flex-direction: column; gap: 12px; padding: 25px 0 16px; }
-  .camera-grid { grid-template-columns: 1fr; }
-  .camera-stage { min-height: 200px; }
-  .camera-select { max-width: 58vw; }
-  .information-row { grid-template-columns: 1fr; }
-}
-@media (max-width: 430px) {
-  .topbar-actions { align-items: flex-end; flex-direction: column; gap: 4px; }
-  .scanner-card { padding: 10px; }
-  .button-group { width: 100%; }
-  .button { flex: 1; padding-inline: 5px; font-size: 9px; }
-  .settings-group { align-items: flex-start; flex-direction: column; gap: 12px; }
-  .threshold-control { width: 100%; }
-}
+@media (max-width: 620px) { .app-shell { width: calc(100% - 24px); } .topbar { min-height: 62px; } .topbar-actions { gap: 8px; } .privacy-label { font-size: 8px; } .page-heading { align-items: flex-start; flex-direction: column; gap: 12px; padding: 25px 0 16px; } .camera-grid { grid-template-columns: 1fr; } .camera-stage { min-height: 200px; } .camera-select { max-width: 58vw; } .information-row { grid-template-columns: 1fr; } }
+@media (max-width: 430px) { .topbar-actions { align-items: flex-end; flex-direction: column; gap: 4px; } .scanner-card { padding: 10px; } .button-group { width: 100%; } .button { flex: 1; padding-inline: 5px; font-size: 9px; } .settings-group { align-items: flex-start; flex-direction: column; gap: 12px; } .threshold-control { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }

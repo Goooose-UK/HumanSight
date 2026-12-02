@@ -12,37 +12,43 @@
   const confidenceRange = $("confidenceRange");
   const confidenceValue = $("confidenceValue");
   const peopleCount = $("peopleCount");
-  const slots = Array.from({ length: 4 }, (_, index) => ({
-    index,
-    video: $(`video${index + 1}`),
-    canvas: $(`overlay${index + 1}`),
-    context: $(`overlay${index + 1}`).getContext("2d"),
-    stage: $(`stage${index + 1}`),
-    placeholder: $(`placeholder${index + 1}`),
-    select: $(`cameraSelect${index + 1}`),
-    state: $(`cameraState${index + 1}`),
-    stream: null,
-    busy: false,
-    ctx: null
-  }));
+  const INFERENCE_GAP_MS = 70;
+  const slots = Array.from({ length: 4 }, (_, index) => {
+    const canvas = $(`overlay${index + 1}`);
+    return {
+      index,
+      video: $(`video${index + 1}`),
+      canvas,
+      context: canvas.getContext("2d"),
+      stage: $(`stage${index + 1}`),
+      placeholder: $(`placeholder${index + 1}`),
+      select: $(`cameraSelect${index + 1}`),
+      state: $(`cameraState${index + 1}`),
+      stream: null,
+      personCount: 0
+    };
+  });
 
   let model = null;
   let running = false;
-  let animationId = null;
+  let inferenceTimer = null;
   let threshold = Number(confidenceRange.value) / 100;
   let cameras = [];
-  let lastCount = 0;
+  let nextSlotIndex = 0;
 
   function setStatus(message) { status.textContent = message; }
 
   function resizeCanvases() {
+    const pixelRatio = window.devicePixelRatio || 1;
     for (const slot of slots) {
       const rect = slot.canvas.getBoundingClientRect();
-      const scale = window.devicePixelRatio || 1;
       if (!rect.width || !rect.height) continue;
-      slot.canvas.width = Math.round(rect.width * scale);
-      slot.canvas.height = Math.round(rect.height * scale);
-      slot.context.setTransform(scale, 0, 0, scale, 0, 0);
+      const width = Math.round(rect.width * pixelRatio);
+      const height = Math.round(rect.height * pixelRatio);
+      if (slot.canvas.width === width && slot.canvas.height === height) continue;
+      slot.canvas.width = width;
+      slot.canvas.height = height;
+      slot.context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     }
   }
 
@@ -72,7 +78,6 @@
         select.append(option);
       });
       select.disabled = cameras.length === 0;
-      // Assign distinct devices by default. Never silently duplicate one camera.
       select.value = cameras[index]?.deviceId || "";
     });
   }
@@ -91,21 +96,23 @@
     if (!cameras.length) throw new Error("No cameras were found. Connect a camera and try again.");
   }
 
+  function clearSlot(slot) {
+    slot.stream?.getTracks().forEach(track => track.stop());
+    slot.stream = null;
+    slot.personCount = 0;
+    slot.video.pause();
+    slot.video.srcObject = null;
+    slot.context.clearRect(0, 0, slot.canvas.width, slot.canvas.height);
+    slot.placeholder.hidden = false;
+    slot.state.textContent = "Not connected";
+    slot.state.classList.remove("connected");
+  }
+
   async function disconnectAll(showMessage = true) {
     running = false;
-    if (animationId !== null) cancelAnimationFrame(animationId);
-    animationId = null;
-    for (const slot of slots) {
-      slot.busy = false;
-      slot.stream?.getTracks().forEach(track => track.stop());
-      slot.stream = null;
-      slot.video.pause();
-      slot.video.srcObject = null;
-      slot.context.clearRect(0, 0, slot.canvas.width, slot.canvas.height);
-      slot.placeholder.hidden = false;
-      slot.state.textContent = "Not connected";
-      slot.state.classList.remove("connected");
-    }
+    if (inferenceTimer !== null) clearTimeout(inferenceTimer);
+    inferenceTimer = null;
+    slots.forEach(clearSlot);
     stopButton.disabled = true;
     startButton.disabled = false;
     peopleCount.textContent = "0";
@@ -119,7 +126,10 @@
     try {
       await discoverCameras();
       const chosen = slots.filter(slot => slot.select.value);
+      const uniqueIds = new Set(chosen.map(slot => slot.select.value));
       if (!chosen.length) throw new Error("Select at least one camera to connect.");
+      if (uniqueIds.size !== chosen.length) throw new Error("Choose a different camera for each active view.");
+
       await disconnectAll(false);
       startButton.disabled = true;
       let connected = 0;
@@ -127,7 +137,12 @@
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
             audio: false,
-            video: { deviceId: { exact: slot.select.value }, width: { ideal: 640 }, height: { ideal: 360 } }
+            video: {
+              deviceId: { exact: slot.select.value },
+              width: { ideal: 640, max: 1280 },
+              height: { ideal: 360, max: 720 },
+              frameRate: { ideal: 15, max: 24 }
+            }
           });
           slot.stream = stream;
           slot.video.srcObject = stream;
@@ -143,10 +158,11 @@
       }
       if (!connected) throw new Error("No selected camera could be started. Check browser permissions and camera availability.");
       running = true;
+      nextSlotIndex = 0;
       stopButton.disabled = false;
       resizeCanvases();
-      setStatus(`${connected} of ${chosen.length} selected camera${chosen.length === 1 ? "" : "s"} connected. Scanning locally.`);
-      animationId = requestAnimationFrame(detectFrame);
+      setStatus(`${connected} camera${connected === 1 ? "" : "s"} connected. Scanning locally.`);
+      inferenceTimer = setTimeout(detectNextCamera, 0);
     } catch (error) {
       startButton.disabled = false;
       reportError(error);
@@ -172,83 +188,93 @@
     ctx.restore();
   }
 
-  async function detectSlot(slot) {
-    if (!slot.stream || slot.busy || slot.video.readyState < 2 || !slot.video.videoWidth) return 0;
-    slot.busy = true;
-    try {
-      const predictions = await model.detect(slot.video);
-      if (!running || !slot.stream) return 0;
-      const rect = slot.canvas.getBoundingClientRect();
-      const width = rect.width;
-      const height = rect.height;
-      const ctx = slot.context;
-      ctx.clearRect(0, 0, width, height);
-      if (lidarToggle.checked) drawScanner(ctx, width, height);
-      const scale = Math.max(width / slot.video.videoWidth, height / slot.video.videoHeight);
-      const cropX = (slot.video.videoWidth * scale - width) / 2;
-      const cropY = (slot.video.videoHeight * scale - height) / 2;
-      let count = 0;
-      for (const item of predictions) {
-        if (item.class !== "person" || item.score < threshold) continue;
-        count++;
-        const [x, y, boxWidth, boxHeight] = item.bbox;
-        const left = width - (x * scale - cropX) - boxWidth * scale;
-        const top = y * scale - cropY;
-        const w = boxWidth * scale;
-        const h = boxHeight * scale;
-        const color = lidarToggle.checked ? "#60f5dc" : "#a6f27d";
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = lidarToggle.checked ? 10 : 5;
-        ctx.strokeRect(left, top, w, h);
-        ctx.shadowBlur = 0;
-        const label = `PERSON ${Math.round(item.score * 100)}%`;
-        ctx.font = "700 11px system-ui, sans-serif";
-        const labelWidth = ctx.measureText(label).width + 14;
-        const labelTop = Math.max(0, top - 23);
-        ctx.fillStyle = "rgba(10, 25, 35, .9)";
-        ctx.fillRect(left, labelTop, labelWidth, 20);
-        ctx.fillStyle = color;
-        ctx.fillText(label, left + 7, labelTop + 14);
-        ctx.restore();
-      }
-      return count;
-    } finally {
-      slot.busy = false;
+  function drawDetections(slot, predictions) {
+    const rect = slot.canvas.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+    const ctx = slot.context;
+    ctx.clearRect(0, 0, width, height);
+    if (lidarToggle.checked) drawScanner(ctx, width, height);
+
+    // Match video object-fit: cover exactly. The preview is intentionally unmirrored
+    // so bounding boxes use the same left/right coordinates as model predictions.
+    const scale = Math.max(width / slot.video.videoWidth, height / slot.video.videoHeight);
+    const drawnWidth = slot.video.videoWidth * scale;
+    const drawnHeight = slot.video.videoHeight * scale;
+    const cropX = (drawnWidth - width) / 2;
+    const cropY = (drawnHeight - height) / 2;
+    let count = 0;
+
+    for (const item of predictions) {
+      if (item.class !== "person" || item.score < threshold) continue;
+      const [sourceX, sourceY, sourceWidth, sourceHeight] = item.bbox;
+      // Project source-frame boxes through the same centered crop as object-fit: cover.
+      const rawLeft = sourceX * scale - cropX;
+      const rawTop = sourceY * scale - cropY;
+      const rawRight = rawLeft + sourceWidth * scale;
+      const rawBottom = rawTop + sourceHeight * scale;
+      const left = Math.max(0, rawLeft);
+      const top = Math.max(0, rawTop);
+      const right = Math.min(width, rawRight);
+      const bottom = Math.min(height, rawBottom);
+      const boxWidth = right - left;
+      const boxHeight = bottom - top;
+      if (boxWidth < 2 || boxHeight < 2) continue;
+      count++;
+
+      const color = lidarToggle.checked ? "#60f5dc" : "#a6f27d";
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = lidarToggle.checked ? 8 : 3;
+      ctx.strokeRect(left, top, boxWidth, boxHeight);
+      ctx.shadowBlur = 0;
+      const label = `PERSON ${Math.round(item.score * 100)}%`;
+      ctx.font = "700 11px system-ui, sans-serif";
+      const labelWidth = ctx.measureText(label).width + 14;
+      const labelLeft = Math.min(Math.max(0, left), Math.max(0, width - labelWidth));
+      const labelTop = top >= 23 ? top - 22 : Math.min(height - 20, bottom + 2);
+      ctx.fillStyle = "rgba(10, 25, 35, .92)";
+      ctx.fillRect(labelLeft, labelTop, labelWidth, 20);
+      ctx.fillStyle = color;
+      ctx.fillText(label, labelLeft + 7, labelTop + 14);
+      ctx.restore();
     }
+    slot.personCount = count;
   }
 
-  async function detectFrame() {
-    if (!running) return;
-    let count = 0;
+  async function detectNextCamera() {
+    if (!running || !model) return;
+    const activeSlots = slots.filter(slot => slot.stream && slot.video.readyState >= 2 && slot.video.videoWidth);
+    if (!activeSlots.length) {
+      inferenceTimer = setTimeout(detectNextCamera, 250);
+      return;
+    }
+    const slot = activeSlots.find(candidate => candidate.index >= nextSlotIndex) || activeSlots[0];
+    nextSlotIndex = (slot.index + 1) % slots.length;
     try {
-      if (model) {
-        // Run one shared model sequentially across active feeds to limit GPU load.
-        for (const slot of slots) count += await detectSlot(slot);
-      }
-      if (running) {
-        lastCount = count;
-        peopleCount.textContent = String(lastCount);
-        const active = slots.filter(slot => slot.stream).length;
-        if (model) setStatus(`${active} camera${active === 1 ? "" : "s"} active · ${count} ${count === 1 ? "person" : "people"} detected${lidarToggle.checked ? " · scanner overlay on" : ""}${nightVisionToggle.checked ? " · night vision on" : ""}`);
-      }
+      // Ask the model for lower-score candidates so the user's threshold is honored;
+      // filter locally afterward. A single shared model runs round-robin to limit load.
+      const predictions = await model.detect(slot.video, 20, 0.15);
+      if (!running || !slot.stream) return;
+      drawDetections(slot, predictions);
+      const total = slots.reduce((sum, item) => sum + item.personCount, 0);
+      peopleCount.textContent = String(total);
+      const activeCount = slots.filter(item => item.stream).length;
+      setStatus(`${activeCount} camera${activeCount === 1 ? "" : "s"} active · ${total} ${total === 1 ? "person" : "people"} detected${lidarToggle.checked ? " · scanner overlay on" : ""}${nightVisionToggle.checked ? " · night vision on" : ""}`);
     } catch (error) {
-      reportError(error);
+      console.warn(`Detection failed for camera ${slot.index + 1}`, error);
+      slot.state.textContent = "Detection error";
     } finally {
-      if (running) animationId = requestAnimationFrame(detectFrame);
+      if (running) inferenceTimer = setTimeout(detectNextCamera, INFERENCE_GAP_MS);
     }
   }
 
   startButton.addEventListener("click", connectCameras);
-  stopButton.addEventListener("click", () => disconnectAll());
-  lidarToggle.addEventListener("change", () => {
-    slots.forEach(slot => slot.stage.classList.toggle("lidar-mode", lidarToggle.checked));
-  });
-  nightVisionToggle.addEventListener("change", () => {
-    slots.forEach(slot => slot.stage.classList.toggle("night-vision", nightVisionToggle.checked));
-  });
+  stopButton.addEventListener("click", () => { void disconnectAll(); });
+  lidarToggle.addEventListener("change", () => slots.forEach(slot => slot.stage.classList.toggle("lidar-mode", lidarToggle.checked)));
+  nightVisionToggle.addEventListener("change", () => slots.forEach(slot => slot.stage.classList.toggle("night-vision", nightVisionToggle.checked)));
   confidenceRange.addEventListener("input", () => {
     threshold = Number(confidenceRange.value) / 100;
     confidenceValue.value = `${confidenceRange.value}%`;
@@ -271,7 +297,11 @@
     if (savedTheme && [...themeSelect.options].some(option => option.value === savedTheme)) themeSelect.value = savedTheme;
   } catch (_) {}
   setTheme(themeSelect.value);
-  slots.forEach(slot => slot.stage.classList.toggle("lidar-mode", lidarToggle.checked));
+  slots.forEach(slot => {
+    slot.stage.classList.toggle("lidar-mode", lidarToggle.checked);
+    slot.stage.classList.toggle("night-vision", nightVisionToggle.checked);
+  });
+  window.addEventListener("resize", resizeCanvases);
 
   async function loadModel() {
     try {

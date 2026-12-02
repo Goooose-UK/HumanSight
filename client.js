@@ -5,6 +5,9 @@
   const startButton = $("startButton");
   const stopButton = $("stopButton");
   const refreshButton = $("refreshButton");
+  const fullscreenSingleButton = $("fullscreenSingleButton");
+  const fullscreenQuadButton = $("fullscreenQuadButton");
+  const exitFullscreenButton = $("exitFullscreenButton");
   const status = $("status");
   const modelStatus = $("modelStatus");
   const themeSelect = $("themeSelect");
@@ -14,6 +17,7 @@
   const confidenceValue = $("confidenceValue");
   const peopleCount = $("peopleCount");
   const viewSummary = $("viewSummary");
+  const fullscreenButtons = [...document.querySelectorAll("[data-fullscreen-slot]")];
   const INFERENCE_GAP_MS = 100;
   const slots = Array.from({ length: 4 }, (_, index) => {
     const canvas = $(`overlay${index + 1}`);
@@ -23,6 +27,7 @@
       canvas,
       context: canvas.getContext("2d", { alpha: true }),
       stage: $(`stage${index + 1}`),
+      card: canvas.closest(".camera-card"),
       placeholder: $(`placeholder${index + 1}`),
       select: $(`cameraSelect${index + 1}`),
       filter: $(`filterSelect${index + 1}`),
@@ -40,8 +45,39 @@
   let cameras = [];
   let nextCameraIndex = 0;
   let operationToken = 0;
+  let fullscreenMode = null;
+  let focusedSlotIndex = 0;
 
   function setStatus(message) { status.textContent = message; }
+
+  function updateFullscreenButtons() {
+    const active = Boolean(fullscreenMode);
+    fullscreenSingleButton.setAttribute("aria-pressed", String(fullscreenMode === "single"));
+    fullscreenQuadButton.setAttribute("aria-pressed", String(fullscreenMode === "quad"));
+    exitFullscreenButton.hidden = !active;
+  }
+
+  function applyFullscreenMode(mode, slotIndex = focusedSlotIndex) {
+    fullscreenMode = mode;
+    if (mode === "single") focusedSlotIndex = slotIndex;
+    document.body.classList.toggle("fullscreen-single", mode === "single");
+    document.body.classList.toggle("fullscreen-quad", mode === "quad");
+    slots.forEach((slot, index) => {
+      slot.card.classList.toggle("fullscreen-focused", mode === "single" && index === focusedSlotIndex);
+    });
+    updateFullscreenButtons();
+    requestAnimationFrame(() => {
+      resizeCanvases();
+      slots.forEach(slot => {
+        if (slot.video.srcObject && slot.video.paused) slot.video.play().catch(() => {});
+      });
+    });
+  }
+
+  function exitFullscreenMode() {
+    applyFullscreenMode(null);
+  }
+
   function updateViewSummary() {
     const selected = slots.filter(slot => slot.select.value).length;
     const unique = new Set(slots.map(slot => slot.select.value).filter(Boolean)).size;
@@ -175,12 +211,10 @@
     refreshButton.disabled = true;
     setStatus("Requesting camera permission…");
     try {
-      // Permission makes camera labels available and grants device access.
       await refreshCameras(true, true);
       if (token !== operationToken) return;
       const chosen = slots.filter(slot => slot.select.value);
       if (!chosen.length) throw new Error("Choose at least one camera source before connecting views.");
-
       stopInference();
       releaseViews(true);
       const streamsByDevice = new Map();
@@ -190,10 +224,7 @@
         let feed = streamsByDevice.get(deviceId);
         if (!feed) {
           try {
-            feed = await navigator.mediaDevices.getUserMedia({
-              audio: false,
-              video: { deviceId: { exact: deviceId }, width: { ideal: 640, max: 1280 }, height: { ideal: 360, max: 720 }, frameRate: { ideal: 15, max: 24 } }
-            });
+            feed = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: { exact: deviceId }, width: { ideal: 640, max: 1280 }, height: { ideal: 360, max: 720 }, frameRate: { ideal: 15, max: 24 } } });
             streamsByDevice.set(deviceId, feed);
           } catch (error) {
             slot.state.textContent = "Unavailable";
@@ -223,7 +254,6 @@
         streamsByDevice.forEach(feed => feed.getTracks().forEach(track => track.stop()));
         throw new Error("No camera preview could start. Check camera permissions and close other apps using your webcam.");
       }
-      // Remove feeds which did not make it into a working view.
       const usedStreams = new Set(active.map(slot => slot.stream));
       streamsByDevice.forEach((feed, id) => {
         if (!usedStreams.has(feed)) {
@@ -279,7 +309,6 @@
     ctx.clearRect(0, 0, width, height);
     if (lidarToggle.checked) drawScanner(ctx, width, height);
     if (!width || !height || !slot.video.videoWidth || !slot.video.videoHeight) return 0;
-
     const sourceWidth = slot.video.videoWidth;
     const sourceHeight = slot.video.videoHeight;
     const scale = Math.max(width / sourceWidth, height / sourceHeight);
@@ -335,16 +364,12 @@
     const [feed, views] = feeds[nextCameraIndex % feeds.length];
     nextCameraIndex = (nextCameraIndex + 1) % feeds.length;
     try {
-      // Infer once per physical stream; re-use detections in every view using that feed.
       const predictions = await model.detect(views[0].video, 10, 0.15);
       if (!running || !feed.active) return;
       const feedCount = drawDetections(views[0], predictions);
       views.slice(1).forEach(slot => drawDetections(slot, predictions));
       views.forEach(slot => { slot.personCount = feedCount; });
-      const total = feeds.reduce((sum, [stream]) => {
-        const firstView = groups.get(stream)[0];
-        return sum + firstView.personCount;
-      }, 0);
+      const total = feeds.reduce((sum, [stream]) => sum + groups.get(stream)[0].personCount, 0);
       peopleCount.textContent = String(total);
       const activeViews = slots.filter(slot => slot.stream).length;
       setStatus(`${activeViews} view${activeViews === 1 ? "" : "s"} · ${feeds.length} webcam${feeds.length === 1 ? "" : "s"} · ${total} ${total === 1 ? "person" : "people"} detected`);
@@ -362,12 +387,59 @@
     try {
       await refreshCameras(true, true);
       setStatus(`${cameras.length} webcam${cameras.length === 1 ? "" : "s"} available. Select sources for each view.`);
-    } catch (error) {
-      reportError(error);
-    } finally {
-      refreshButton.disabled = false;
-    }
+    } catch (error) { reportError(error); }
+    finally { refreshButton.disabled = false; }
   }
+
+  async function enterFullscreen(element, mode, slotIndex = 0) {
+    if (document.fullscreenElement && document.fullscreenElement !== element) await document.exitFullscreen();
+    if (!document.fullscreenElement) await element.requestFullscreen();
+    document.body.dataset.fullscreenMode = mode;
+    document.body.dataset.fullscreenSlot = String(slotIndex);
+    focusedSlotIndex = slotIndex;
+    fullscreenMode = mode;
+    fullscreenSingleButton.setAttribute("aria-pressed", String(mode === "single"));
+    fullscreenQuadButton.setAttribute("aria-pressed", String(mode === "quad"));
+    exitFullscreenButton.hidden = false;
+    requestAnimationFrame(resizeCanvases);
+  }
+
+  async function exitFullscreen() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    document.body.removeAttribute("data-fullscreen-mode");
+    document.body.removeAttribute("data-fullscreen-slot");
+    fullscreenMode = null;
+    fullscreenSingleButton.setAttribute("aria-pressed", "false");
+    fullscreenQuadButton.setAttribute("aria-pressed", "false");
+    exitFullscreenButton.hidden = true;
+    requestAnimationFrame(resizeCanvases);
+  }
+
+  fullscreenSingleButton.addEventListener("click", async () => {
+    try { await enterFullscreen(slots[focusedSlotIndex].card, "single", focusedSlotIndex); }
+    catch (error) { reportError(error); }
+  });
+  fullscreenQuadButton.addEventListener("click", async () => {
+    try { await enterFullscreen($("cameraGrid"), "quad", 0); }
+    catch (error) { reportError(error); }
+  });
+  exitFullscreenButton.addEventListener("click", () => { void exitFullscreen().catch(reportError); });
+  fullscreenButtons.forEach(button => button.addEventListener("click", async () => {
+    const index = Number(button.dataset.fullscreenSlot);
+    try { await enterFullscreen(slots[index].card, "single", index); }
+    catch (error) { reportError(error); }
+  }));
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && fullscreenMode) {
+      document.body.removeAttribute("data-fullscreen-mode");
+      document.body.removeAttribute("data-fullscreen-slot");
+      fullscreenMode = null;
+      fullscreenSingleButton.setAttribute("aria-pressed", "false");
+      fullscreenQuadButton.setAttribute("aria-pressed", "false");
+      exitFullscreenButton.hidden = true;
+    }
+    requestAnimationFrame(resizeCanvases);
+  });
 
   startButton.addEventListener("click", connectCameras);
   stopButton.addEventListener("click", () => { void disconnectAll(); });
@@ -377,6 +449,10 @@
   slots.forEach(slot => {
     slot.select.addEventListener("change", updateViewSummary);
     slot.filter.addEventListener("change", () => applyViewMode(slot));
+    slot.stage.addEventListener("dblclick", () => {
+      focusedSlotIndex = slot.index;
+      void enterFullscreen(slot.card, "single", slot.index).catch(reportError);
+    });
   });
   confidenceRange.addEventListener("input", () => {
     threshold = Number(confidenceRange.value) / 100;
@@ -410,9 +486,6 @@
     }
   }
 
-  // Camera names may be hidden until permission; connect/refresh will request it explicitly.
-  refreshCameras(false, false).catch(() => {
-    viewSummary.textContent = "Allow camera access to discover webcams";
-  });
+  refreshCameras(false, false).catch(() => { viewSummary.textContent = "Allow camera access to discover webcams"; });
   loadModel();
 })();

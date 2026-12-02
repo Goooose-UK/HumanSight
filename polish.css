@@ -1,0 +1,40 @@
+/* HumanSight workspace polish: retain all controls while increasing clarity and contrast. */
+.toolbar { gap: 16px; }
+.button-group { flex-wrap: wrap; }
+#refreshButton { border-color: var(--border); }
+.settings-group { display: flex; align-items: stretch; gap: 10px; }
+.effect-control { min-height: 48px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); }
+.lidar-control { border-color: color-mix(in srgb, var(--mint) 60%, var(--border)); background: color-mix(in srgb, var(--mint) 10%, var(--surface-raised)); }
+.lidar-control strong { color: var(--mint); }
+.effect-control strong { font-size: 11px; }
+.effect-control small { font-size: 9px; }
+.threshold-control { min-width: 175px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); }
+.setup-note { min-height: 42px; font-size: 10px; }
+.view-summary { font-size: 9px; }
+.status-row { min-height: 44px; font-size: 11px; }
+.camera-card { background: var(--surface); }
+.camera-heading { min-height: 68px; gap: 10px; padding: 10px 12px; }
+.view-number { width: 28px; height: 28px; flex-basis: 28px; font-size: 9px; }
+.camera-device-label,.filter-control { font-size: 9px; }
+.camera-device-label { flex-basis: 34%; }
+.camera-select,.filter-select { height: 32px; padding: 5px 25px 5px 9px; font-size: 10px; }
+.camera-state { max-width: 115px; font-size: 9px; }
+.camera-stage { min-height: 190px; }
+.camera-placeholder { gap: 8px; }
+.camera-placeholder>span { font-size: 31px; }
+.camera-placeholder strong { font-size: 12px; }
+.camera-placeholder small { font-size: 10px; }
+.camera-tag { left: 10px; bottom: 10px; padding: 5px 7px; font-size: 8px; }
+.information-row { gap: 13px 26px; padding-top: 17px; }
+.information-row p { font-size: 10px; }
+
+/* The scanner toggle is deliberately prominent and independent of night vision. */
+.camera-stage.lidar-mode { box-shadow: inset 0 0 32px rgba(65,234,210,.17), 0 0 0 1px rgba(65,234,210,.26); }
+.camera-stage.lidar-mode::before { background-size: 26px 26px; }
+.camera-stage.lidar-mode::after { animation: lidar-sweep 2.8s linear infinite; }
+@keyframes lidar-sweep { from { background-position: 0 -100%; } to { background-position: 0 100%; } }
+.camera-stage.night-vision video { filter: grayscale(1) sepia(.8) hue-rotate(70deg) saturate(2.7) brightness(1.25) contrast(1.2); }
+.camera-stage.night-vision::after { background: rgba(42,255,90,.18); }
+@media (max-width: 980px) { .settings-group { flex-wrap: wrap; } }
+@media (max-width: 720px) { .settings-group { justify-content: flex-start; } .camera-stage { min-height: 160px; } }
+@media (max-width: 540px) { .camera-stage { min-height: 210px; } .effect-control { flex: 1 1 45%; } .threshold-control { width: 100%; } }

@@ -37,9 +37,10 @@
           <button id="fullscreenSingleButton" class="button secondary" type="button" aria-pressed="false">Single camera</button>
           <button id="fullscreenQuadButton" class="button secondary" type="button" aria-pressed="false">4 cameras</button>
           <button id="exitFullscreenButton" class="button secondary" type="button" hidden>Exit full screen</button>
+          <button id="personSidebarToggle" class="button secondary" type="button" aria-pressed="false" aria-controls="personSidebar">Person snippet</button>
         </div>
         <div class="settings-group">
-          <label class="effect-control lidar-control" for="lidarToggle"><input id="lidarToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>LiDAR-style scanner</strong><small>Toggle grid + scan sweep</small></span></label>
+          <label class="effect-control lidar-control" for="lidarToggle"><input id="lidarToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>LiDAR-style scanner</strong><small>Visual overlay</small></span></label>
           <label class="effect-control" for="nightVisionToggle"><input id="nightVisionToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>Night vision</strong><small>Green preview filter</small></span></label>
           <label class="threshold-control" for="confidenceRange"><span class="range-heading"><span>Detection threshold</span><output id="confidenceValue" for="confidenceRange">45%</output></span><input id="confidenceRange" type="range" min="20" max="90" value="45" step="5"><span class="range-ends"><span>More detections</span><span>Higher confidence</span></span></label>
         </div>
@@ -47,6 +48,11 @@
 
       <div class="setup-note"><span class="setup-icon" aria-hidden="true">i</span><span>Choose a display mode. Single mode expands the selected camera; quad mode fills the screen with four cameras and hides source controls. Press Escape to return.</span><span id="viewSummary" class="view-summary">Finding cameras…</span></div>
       <div class="status-row" role="status" aria-live="polite"><span class="status-light" aria-hidden="true"></span><span id="status">Loading detection model…</span><span class="count"><strong id="peopleCount">0</strong><span>people detected</span></span></div>
+
+      <aside id="personSidebar" class="person-sidebar" hidden aria-label="Person snippet from the main camera">
+        <div class="person-sidebar-heading"><strong>Person snippet</strong><span id="personSidebarCount">0 people</span></div>
+        <canvas id="personSnippetCanvas" aria-label="Main camera with everything except detected people blacked out"></canvas>
+      </aside>
 
       <div class="camera-grid" id="cameraGrid">
         <article class="camera-card" data-slot="0"><div class="camera-heading"><span class="view-number">01</span><label class="camera-device-label" for="cameraSelect1"><span>Camera source</span><select id="cameraSelect1" class="camera-select"><option value="">Searching for cameras…</option></select></label><label class="filter-control" for="filterSelect1"><span>View filter</span><select id="filterSelect1" class="filter-select"><option value="natural">Natural</option><option value="night">Night vision</option><option value="mono">Monochrome</option><option value="contrast">High contrast</option><option value="warm">Warm</option></select></label><span class="camera-state" id="cameraState1">Standby</span><button class="view-fullscreen-button" type="button" data-fullscreen-slot="0" aria-label="Fullscreen camera 1">⛶</button></div><div class="camera-stage" id="stage1"><video id="video1" autoplay muted playsinline></video><canvas id="overlay1" aria-hidden="true"></canvas><div class="camera-placeholder" id="placeholder1"><span aria-hidden="true">◉</span><strong>View 01</strong><small>Choose a source above.</small></div><span class="camera-tag">VIEW 01</span></div></article>

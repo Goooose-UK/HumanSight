@@ -4,4 +4,7 @@
 .person-sidebar-heading strong { font-size: 10px; }
 .person-sidebar-heading span { color: var(--muted); font-size: 8px; }
 #personSnippetCanvas { display: block; width: 280px; height: 158px; background: #000; }
+.person-sidebar-prompt { padding: 8px 9px; color: var(--muted); font-size: 9px; }
+.person-sidebar-prompt[hidden] { display: none; }
+.camera-stage.person-view-inverted video { filter: invert(1) !important; }
 @media (max-width: 520px) { .person-sidebar { top: 70px; right: 10px; width: min(280px, calc(100vw - 20px)); } #personSnippetCanvas { width: 100%; height: 158px; } }

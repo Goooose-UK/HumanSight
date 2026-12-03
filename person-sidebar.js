@@ -5,39 +5,69 @@
   const sidebar = document.getElementById("personSidebar");
   const canvas = document.getElementById("personSnippetCanvas");
   const countLabel = document.getElementById("personSidebarCount");
-  const video = document.getElementById("video1");
+  const sidebarHeading = sidebar.querySelector(".person-sidebar-heading strong");
+  const videoElements = [...document.querySelectorAll(".camera-card video")];
+  const cameraStages = [...document.querySelectorAll(".camera-stage")];
+  const filterSelects = [...document.querySelectorAll(".filter-select")];
   const context = canvas.getContext("2d", { alpha: false });
+  const selectionPrompt = document.createElement("div");
+  selectionPrompt.className = "person-sidebar-prompt";
+  selectionPrompt.textContent = "Choose a camera view to open it full screen";
+  sidebar.append(selectionPrompt);
+
   let model = null;
   let enabled = false;
+  let selectedSlot = null;
   let timer = null;
+  let previousParent = sidebar.parentElement;
+  let previousSibling = sidebar.nextSibling;
+  let inverted = false;
 
-  toggle.addEventListener("change", () => {});
-  toggle.addEventListener("click", () => {
-    enabled = !enabled;
-    sidebar.hidden = !enabled;
-    toggle.setAttribute("aria-pressed", String(enabled));
-  });
-
-  async function loadModel() {
-    await window.tf.ready();
-    model = await window.cocoSsd.load({ base: "lite_mobilenet_v2" });
+  function setInverted(slot, isInverted) {
+    const stage = document.getElementById(`stage${slot + 1}`);
+    stage.classList.toggle("person-view-inverted", isInverted);
+    if (selectedSlot === slot) inverted = isInverted;
   }
 
-  function drawSnippet(predictions) {
-    if (!enabled) return;
+  filterSelects.forEach((select, index) => {
+    const option = document.createElement("option");
+    option.value = "invert";
+    option.textContent = "Inverted";
+    select.append(option);
+    setInverted(index, select.value === "invert");
+    select.addEventListener("change", () => setInverted(index, select.value === "invert"));
+  });
+
+  function restoreSidebar() {
+    if (previousParent?.isConnected) {
+      previousParent.insertBefore(sidebar, previousSibling?.parentElement === previousParent ? previousSibling : null);
+    }
+  }
+
+  function resetCanvas() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const pixelWidth = Math.round(width * dpr);
-    const pixelHeight = Math.round(height * dpr);
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, width, height);
+  }
+
+  function drawSnippet(video, predictions) {
+    if (!enabled || !selectedSlot) return;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
     }
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.fillStyle = "#000";
     context.fillRect(0, 0, width, height);
-
     if (!video.videoWidth || !video.videoHeight) return;
 
     const people = predictions.filter(item => item.class === "person" && item.score >= 0.45);
@@ -65,55 +95,109 @@
     const sourceWidth = right - left;
     const sourceHeight = bottom - top;
     const scale = Math.min(width / sourceWidth, height / sourceHeight);
-    const displayWidth = sourceWidth * scale;
-    const displayHeight = sourceHeight * scale;
-    const offsetX = (width - displayWidth) / 2;
-    const offsetY = (height - displayHeight) / 2;
+    const offsetX = (width - sourceWidth * scale) / 2;
+    const offsetY = (height - sourceHeight * scale) / 2;
 
+    context.save();
+    context.filter = inverted ? "invert(1)" : "none";
     for (const item of people) {
       const [x, y, w, h] = item.bbox;
-      const clippedLeft = Math.max(x, left);
-      const clippedTop = Math.max(y, top);
-      const clippedRight = Math.min(x + w, right);
-      const clippedBottom = Math.min(y + h, bottom);
-      if (clippedRight <= clippedLeft || clippedBottom <= clippedTop) continue;
-      const sx = clippedLeft;
-      const sy = clippedTop;
-      const sw = clippedRight - clippedLeft;
-      const sh = clippedBottom - clippedTop;
-      const dx = offsetX + (clippedLeft - left) * scale;
-      const dy = offsetY + (clippedTop - top) * scale;
-      const dw = sw * scale;
-      const dh = sh * scale;
-      context.drawImage(video, sx, sy, sw, sh, dx, dy, dw, dh);
+      const sx = Math.max(x, left);
+      const sy = Math.max(y, top);
+      const sr = Math.min(x + w, right);
+      const sb = Math.min(y + h, bottom);
+      if (sr <= sx || sb <= sy) continue;
+      context.drawImage(video, sx, sy, sr - sx, sb - sy,
+        offsetX + (sx - left) * scale,
+        offsetY + (sy - top) * scale,
+        (sr - sx) * scale,
+        (sb - sy) * scale);
     }
+    context.restore();
   }
 
+  async function activateCamera(index) {
+    selectedSlot = index;
+    const video = videoElements[index];
+    inverted = filterSelects[index].value === "invert";
+    sidebarHeading.textContent = `View ${String(index + 1).padStart(2, "0")} person snippet`;
+    selectionPrompt.hidden = true;
+    countLabel.textContent = "Waiting for camera";
+    previousParent = sidebar.parentElement;
+    previousSibling = sidebar.nextSibling;
+    document.querySelectorAll(".camera-card")[index].append(sidebar);
+    try {
+      if (!document.fullscreenElement) await document.querySelectorAll(".camera-card")[index].requestFullscreen();
+    } catch (error) {
+      console.warn("Could not enter camera full screen:", error);
+    }
+    if (!video.videoWidth) countLabel.textContent = "Connect this camera";
+    resetCanvas();
+  }
+
+  toggle.addEventListener("click", () => {
+    enabled = !enabled;
+    sidebar.hidden = !enabled;
+    toggle.setAttribute("aria-pressed", String(enabled));
+    if (enabled) {
+      selectedSlot = null;
+      sidebarHeading.textContent = "Person snippet";
+      selectionPrompt.hidden = false;
+      countLabel.textContent = "Click a camera view";
+      previousParent = sidebar.parentElement;
+      previousSibling = sidebar.nextSibling;
+    } else {
+      restoreSidebar();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+  });
+
+  cameraStages.forEach((stage, index) => stage.addEventListener("click", () => {
+    if (enabled && selectedSlot === null) void activateCamera(index);
+  }));
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && enabled && selectedSlot !== null) {
+      restoreSidebar();
+      selectedSlot = null;
+      sidebarHeading.textContent = "Person snippet";
+      selectionPrompt.hidden = false;
+      countLabel.textContent = "Click a camera view";
+    }
+  });
+
   async function update() {
-    if (!enabled) {
+    if (!enabled || selectedSlot === null || !model) {
       timer = setTimeout(update, 250);
       return;
     }
-    if (!model || video.readyState < 2 || !video.videoWidth) {
+    const video = videoElements[selectedSlot];
+    if (video.readyState < 2 || !video.videoWidth) {
+      resetCanvas();
+      countLabel.textContent = "Connect this camera";
       timer = setTimeout(update, 250);
       return;
     }
     try {
       const predictions = await model.detect(video, 10, 0.15);
-      drawSnippet(predictions);
+      drawSnippet(video, predictions);
     } catch (error) {
       console.warn("Person snippet detection paused:", error);
     }
-    timer = setTimeout(update, 100);
+    timer = setTimeout(update, 120);
   }
 
   window.addEventListener("resize", () => {
-    if (enabled) drawSnippet([]);
+    if (enabled && selectedSlot !== null) resetCanvas();
   });
 
   if (window.tf && window.cocoSsd) {
-    loadModel().then(() => { timer = setTimeout(update, 0); }).catch(error => {
-      console.warn("Person snippet model unavailable:", error);
-    });
+    window.tf.ready()
+      .then(() => window.cocoSsd.load({ base: "lite_mobilenet_v2" }))
+      .then(loadedModel => {
+        model = loadedModel;
+        timer = setTimeout(update, 0);
+      })
+      .catch(error => console.warn("Person snippet model unavailable:", error));
   }
 })();

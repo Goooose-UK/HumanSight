@@ -15,6 +15,14 @@
   selectionPrompt.textContent = "Choose a camera view to open it full screen";
   sidebar.append(selectionPrompt);
 
+  cameraStages.forEach(stage => {
+    const watermark = document.createElement("span");
+    watermark.className = "camera-watermark";
+    watermark.textContent = "HumanSight";
+    watermark.setAttribute("aria-hidden", "true");
+    stage.append(watermark);
+  });
+
   let model = null;
   let enabled = false;
   let selectedSlot = null;
@@ -56,7 +64,7 @@
   }
 
   function drawSnippet(video, predictions) {
-    if (!enabled || !selectedSlot) return;
+    if (!enabled || selectedSlot === null) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;

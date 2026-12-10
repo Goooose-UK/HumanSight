@@ -1,0 +1,22 @@
+{
+  "name": "image-trainer",
+  "productName": "Image Trainer",
+  "version": "1.0.0",
+  "description": "Local image training and person detection",
+  "author": "Ducks_UK",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "node app.js",
+    "start:desktop": "electron .",
+    "make": "electron-forge make"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.2"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.8.0",
+    "@electron-forge/maker-squirrel": "^7.8.0",
+    "electron": "^38.0.0"
+  }
+}

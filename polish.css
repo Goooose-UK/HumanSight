@@ -1,0 +1,51 @@
+/* Full-screen camera layouts; overlays retain the existing view controls outside fullscreen. */
+.fullscreen-controls { display: flex; align-items: center; gap: 7px; padding: 5px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); }
+.fullscreen-label { padding: 0 5px; color: var(--muted); font-size: 9px; font-weight: 700; }
+.fullscreen-controls .button { min-height: 31px; padding: 6px 9px; font-size: 9px; }
+.fullscreen-controls .button[aria-pressed="true"] { border-color: var(--accent-strong); color: #fff; background: var(--accent-strong); }
+.view-fullscreen-button { width: 28px; height: 28px; flex: 0 0 28px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); background: var(--surface-raised); cursor: pointer; }
+.view-fullscreen-button:hover { border-color: var(--accent); color: var(--text); }
+body[data-fullscreen-mode="single"]:fullscreen { padding: 0; background: #070b12; }
+body[data-fullscreen-mode="single"]:fullscreen .app-shell { display: contents; }
+body[data-fullscreen-mode="single"]:fullscreen .topbar,
+body[data-fullscreen-mode="single"]:fullscreen .page-heading,
+body[data-fullscreen-mode="single"]:fullscreen .toolbar,
+body[data-fullscreen-mode="single"]:fullscreen .setup-note,
+body[data-fullscreen-mode="single"]:fullscreen .status-row,
+body[data-fullscreen-mode="single"]:fullscreen .information-row,
+body[data-fullscreen-mode="single"]:fullscreen footer,
+body[data-fullscreen-mode="single"]:fullscreen .camera-card:not(.fullscreen-focused) { display: none !important; }
+body[data-fullscreen-mode="single"]:fullscreen .scanner-card { display: contents; }
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused { position: fixed; z-index: 9999; inset: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; background: #070b12; }
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .camera-heading { flex: 0 0 auto; justify-content: flex-end; background: #101827; }
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .camera-device-label,
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .filter-control,
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .view-number,
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .camera-state,
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .camera-tag { display: none; }
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .view-fullscreen-button { position: fixed; z-index: 10001; top: 14px; right: 14px; width: 42px; height: 42px; color: #fff; background: #18243a; font-size: 20px; }
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused .camera-stage { width: 100%; height: 100%; min-height: 0; flex: 1; aspect-ratio: auto; }
+body[data-fullscreen-mode="single"]:fullscreen .camera-card.fullscreen-focused video { object-fit: contain; }
+body[data-fullscreen-mode="quad"]:fullscreen { padding: 0; overflow: hidden; background: #070b12; }
+body[data-fullscreen-mode="quad"]:fullscreen .app-shell { display: contents; }
+body[data-fullscreen-mode="quad"]:fullscreen .topbar,
+body[data-fullscreen-mode="quad"]:fullscreen .page-heading,
+body[data-fullscreen-mode="quad"]:fullscreen .toolbar,
+body[data-fullscreen-mode="quad"]:fullscreen .setup-note,
+body[data-fullscreen-mode="quad"]:fullscreen .status-row,
+body[data-fullscreen-mode="quad"]:fullscreen .information-row,
+body[data-fullscreen-mode="quad"]:fullscreen footer { display: none !important; }
+body[data-fullscreen-mode="quad"]:fullscreen .scanner-card { display: contents; }
+body[data-fullscreen-mode="quad"]:fullscreen #cameraGrid { position: fixed; z-index: 9999; inset: 0; width: 100vw; height: 100vh; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: 3px; padding: 3px; background: #070b12; }
+body[data-fullscreen-mode="quad"]:fullscreen .camera-card { min-height: 0; display: flex; flex-direction: column; border: 1px solid #29364a; border-radius: 4px; background: #0c1421; }
+body[data-fullscreen-mode="quad"]:fullscreen .camera-heading { min-height: 34px; flex: 0 0 34px; justify-content: flex-end; padding: 3px 7px; background: #101827; }
+body[data-fullscreen-mode="quad"]:fullscreen .camera-device-label,
+body[data-fullscreen-mode="quad"]:fullscreen .view-number,
+body[data-fullscreen-mode="quad"]:fullscreen .camera-state,
+body[data-fullscreen-mode="quad"]:fullscreen .camera-tag { display: none; }
+body[data-fullscreen-mode="quad"]:fullscreen .filter-control { max-width: 180px; }
+body[data-fullscreen-mode="quad"]:fullscreen .camera-card .view-fullscreen-button { width: 25px; height: 25px; }
+body[data-fullscreen-mode="quad"]:fullscreen .camera-stage { min-height: 0; height: auto; flex: 1; aspect-ratio: auto; }
+body[data-fullscreen-mode="quad"]:fullscreen .camera-stage video { object-fit: contain; }
+@media (max-width: 900px) { .fullscreen-controls { flex-wrap: wrap; } }
+@media (max-width: 520px) { .fullscreen-controls { width: 100%; } .fullscreen-label { width: 100%; } .fullscreen-controls .button { flex: 1; } }

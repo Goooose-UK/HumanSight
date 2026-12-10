@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>HumanSight — Multi-camera person detection</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./polish.css">
+  <link rel="stylesheet" href="./person-sidebar.css">
+  <link rel="stylesheet" href="./assets/loading-overlay.css">
+  <script src="./assets/loading-overlay.js" defer></script>
+</head>
+<body data-theme="dark">
+  <div id="loading-overlay" aria-hidden="true">
+    <img src="https://raw.githubusercontent.com/WaterFowl-Studio/DDB/main/assets/LoadingGif.gif" alt="">
+  </div>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="HumanSight home"><span class="brand-mark">H</span><span>HumanSight</span></a>
+      <div class="topbar-actions">
+        <span class="privacy-label"><span class="privacy-dot" aria-hidden="true"></span>Private, on-device processing</span>
+        <label class="theme-control" for="themeSelect">Appearance
+          <select id="themeSelect" aria-label="Colour theme"><option value="dark">Dark</option><option value="light">Light</option><option value="pastel">Lavender</option></select>
+        </label>
+      </div>
+    </header>
+
+    <section class="page-heading" aria-labelledby="pageTitle">
+      <div><p class="eyebrow">CAMERA TOOLS <span>/</span> MULTI-CAMERA</p><h1 id="pageTitle">Live person detection</h1><p class="subheading">Four live camera views with optional full-screen layout and configurable detection.</p></div>
+      <div class="model-status"><span class="model-dot" aria-hidden="true"></span><span id="modelStatus">Loading AI model…</span></div>
+    </section>
+
+    <section class="scanner-card" aria-label="Multi-camera person detection workspace">
+      <div class="toolbar">
+        <div class="button-group" aria-label="Camera actions">
+          <button id="startButton" class="button primary" type="button">Connect selected views</button>
+          <button id="stopButton" class="button secondary" type="button" disabled>Disconnect all</button>
+          <button id="refreshButton" class="button secondary" type="button">Refresh cameras</button>
+        </div>
+        <div class="fullscreen-controls" role="group" aria-label="Full-screen layout">
+          <span class="fullscreen-label">Full screen layout</span>
+          <button id="fullscreenSingleButton" class="button secondary" type="button" aria-pressed="false">Single camera</button>
+          <button id="fullscreenQuadButton" class="button secondary" type="button" aria-pressed="false">4 cameras</button>
+          <button id="exitFullscreenButton" class="button secondary" type="button" hidden>Exit full screen</button>
+          <button id="personSidebarToggle" class="button secondary" type="button" aria-pressed="false" aria-controls="personSidebar">Person snippet</button>
+        </div>
+        <div class="settings-group">
+          <label class="effect-control lidar-control" for="lidarToggle"><input id="lidarToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>LiDAR-style scanner</strong><small>Decorative scan grid</small></span></label>
+          <label class="effect-control" for="nightVisionToggle"><input id="nightVisionToggle" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>Night vision</strong><small>Green feed treatment</small></span></label>
+          <label class="threshold-control" for="confidenceRange"><span class="range-heading"><span>Detection threshold</span><output id="confidenceValue" for="confidenceRange">45%</output></span><input id="confidenceRange" type="range" min="0.3" max="0.8" step="0.05" value="0.45"></label>
+        </div>
+      </div>
+
+      <div class="setup-note"><span class="setup-icon" aria-hidden="true">i</span><span>Choose a display mode. Single mode expands the selected camera; quad mode fills the screen with four cameras.</span></div>
+      <div class="status-row" role="status" aria-live="polite"><span class="status-light" aria-hidden="true"></span><span id="status">Loading detection model…</span><span class="count"><strong id="personCount">0</strong> detections</span></div>
+
+      <aside id="personSidebar" class="person-sidebar" hidden aria-label="Person snippet from the main camera">
+        <div class="person-sidebar-heading"><strong>Person snippet</strong><span id="personSidebarCount">0 people</span></div>
+        <canvas id="personSnippetCanvas" aria-label="Main camera with everything except detected people blacked out"></canvas>
+      </aside>
+
+      <div class="camera-grid" id="cameraGrid">
+        <article class="camera-card" data-slot="0"><div class="camera-heading"><span class="view-number">01</span><label class="camera-device-label" for="cameraSelect1"><span>Camera source</span><select id="cameraSelect1" aria-label="Camera source for view 1"><option value="">Select camera</option></select></label></div><video id="video1" muted playsinline></video><canvas id="canvas1"></canvas></article>
+        <article class="camera-card" data-slot="1"><div class="camera-heading"><span class="view-number">02</span><label class="camera-device-label" for="cameraSelect2"><span>Camera source</span><select id="cameraSelect2" aria-label="Camera source for view 2"><option value="">Select camera</option></select></label></div><video id="video2" muted playsinline></video><canvas id="canvas2"></canvas></article>
+        <article class="camera-card" data-slot="2"><div class="camera-heading"><span class="view-number">03</span><label class="camera-device-label" for="cameraSelect3"><span>Camera source</span><select id="cameraSelect3" aria-label="Camera source for view 3"><option value="">Select camera</option></select></label></div><video id="video3" muted playsinline></video><canvas id="canvas3"></canvas></article>
+        <article class="camera-card" data-slot="3"><div class="camera-heading"><span class="view-number">04</span><label class="camera-device-label" for="cameraSelect4"><span>Camera source</span><select id="cameraSelect4" aria-label="Camera source for view 4"><option value="">Select camera</option></select></label></div><video id="video4" muted playsinline></video><canvas id="canvas4"></canvas></article>
+      </div>
+
+      <div class="information-row">
+        <p><strong>Privacy</strong> Camera feeds are processed in this browser session; they are not uploaded. You must grant camera permission.</p>
+        <p><strong>Display modes</strong> Night vision is a green visual effect, not infrared. LiDAR-style overlay is a decorative grid and scan line; it does not measure depth.</p>
+        <p><strong>Detection</strong> Detects the general person object class, not faces or identities. One shared model processes feeds sequentially to reduce device load.</p>
+        <p><strong>Support</strong> You can reuse one webcam in several views. Independent cameras available at once depend on browser, hardware, and permissions.</p>
+      </div>
+    </section>
+    <footer><span>HumanSight</span><span class="footer-divider">·</span>Local person detection</footer>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+  <script src="./client.js"></script>
+  <script src="./person-sidebar.js"></script>
+</body>
+</html>
